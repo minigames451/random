@@ -21,7 +21,7 @@
                     </svg>
                 </div>
                 <h1>인생 & 상대 랜덤 생성기</h1>
-                <p class="subtitle">원하는 모드를 선택해 1분 동안 수직선 위의 관문을 통과해 보세요</p>
+                <p class="subtitle">원하는 모드를 선택해 30초 동안 수직선 위의 관문을 통과해 보세요</p>
             </header>
 
             <div class="mode-grid">
@@ -36,7 +36,7 @@
                         <h2>1. 내 삶은?</h2>
                         <p>성별, 나이, 키, 몸무게, 직업, MBTI, 운 수치까지 나의 기본 프로필을 결정합니다.</p>
                     </div>
-                    <span class="mode-tag">7개 관문 · 60초</span>
+                    <span class="mode-tag">7개 관문 · 30초</span>
                 </button>
 
                 <button class="mode-card" data-mode="spouse">
@@ -49,7 +49,7 @@
                         <h2>2. 나의 아내/남편은?</h2>
                         <p>기본 스펙에 더해 실제로 결혼을 했는지(기혼/미혼) 여부를 랜덤으로 확인합니다.</p>
                     </div>
-                    <span class="mode-tag">8개 관문 · 60초</span>
+                    <span class="mode-tag">8개 관문 · 30초</span>
                 </button>
 
                 <button class="mode-card" data-mode="lover">
@@ -65,7 +65,7 @@
                         <h2>3. 나의 여친/남친은?</h2>
                         <p>기본 스펙과 함께 전 애인 수(0~5명)와 현재 애인 수(0~5명)가 랜덤으로 등장합니다.</p>
                     </div>
-                    <span class="mode-tag">9개 관문 · 60초</span>
+                    <span class="mode-tag">9개 관문 · 30초</span>
                 </button>
 
                 <button class="mode-card" data-mode="rival">
@@ -81,7 +81,7 @@
                         <h2>4. 나와 겨룰 상대는? (운동)</h2>
                         <p>상대의 피지컬·직업과 함께 씨름, 축구, 야구 등 대결할 운동 종목을 뽑습니다.</p>
                     </div>
-                    <span class="mode-tag">6개 관문 · 60초</span>
+                    <span class="mode-tag">6개 관문 · 30초</span>
                 </button>
             </div>
         </div>
@@ -100,7 +100,10 @@
                     <h1 id="gameTitle">모드 제목</h1>
                     <p id="gameSubtitle" class="subtitle">모드 설명</p>
                 </div>
-                <div class="timer-badge" id="timerBadge">00:00 / 01:00</div>
+                <div class="status-badges">
+                    <span class="ff-badge" id="ffBadge">▶▶ 4x 빨리감기</span>
+                    <div class="timer-badge" id="timerBadge">00:00 / 00:30</div>
+                </div>
             </header>
 
             <main>
@@ -115,7 +118,7 @@
                             </svg>
                             시작하기 (Space)
                         </button>
-                        <p class="hint">스페이스바(Space) 또는 버튼을 눌러 시작하세요 (총 1분 소요)</p>
+                        <p class="hint">Space로 시작 · 오른쪽 화살표(→)를 누르고 있으면 빨리감기</p>
                     </div>
                 </div>
 
@@ -129,6 +132,13 @@
                             <path d="M3 3v5h5"></path>
                         </svg>
                         리셋하기 (R 키)
+                    </button>
+                    <button id="ffBtn" class="secondary-btn ff-btn" title="누르고 있으면 빨리감기">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                            <polygon points="13 19 22 12 13 5 13 19"></polygon>
+                            <polygon points="2 19 11 12 2 5 2 19"></polygon>
+                        </svg>
+                        빨리감기 (→ 키 유지)
                     </button>
                 </div>
             </main>

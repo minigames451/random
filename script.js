@@ -4,6 +4,7 @@ const gameView = document.getElementById('gameView');
 const gameTitle = document.getElementById('gameTitle');
 const gameSubtitle = document.getElementById('gameSubtitle');
 const timerBadge = document.getElementById('timerBadge');
+const ffBadge = document.getElementById('ffBadge');
 const resultsGrid = document.getElementById('resultsGrid');
 
 const canvas = document.getElementById('timelineCanvas');
@@ -11,6 +12,7 @@ const ctx = canvas.getContext('2d');
 const startOverlay = document.getElementById('startOverlay');
 const startBtn = document.getElementById('startBtn');
 const resetBtn = document.getElementById('resetBtn');
+const ffBtn = document.getElementById('ffBtn');
 const backBtn = document.getElementById('backBtn');
 
 // 데이터 풀
@@ -63,7 +65,7 @@ function getBaseSteps() {
 const MODES = {
     life: {
         title: "1. 내 삶은?",
-        subtitle: "수직선의 7개 관문을 1분 동안 천천히 통과하며 프로필을 결정합니다",
+        subtitle: "수직선의 7개 관문을 30초 동안 통과하며 프로필을 결정합니다",
         steps: [
             ...getBaseSteps(),
             { label: "MBTI", gen: () => pick(MBTIS) },
@@ -72,7 +74,7 @@ const MODES = {
     },
     spouse: {
         title: "2. 나의 아내/남편은?",
-        subtitle: "미래의 배우자 스펙과 실제 결혼 여부를 1분 동안 확인합니다",
+        subtitle: "미래의 배우자 스펙과 실제 결혼 여부를 30초 동안 확인합니다",
         steps: [
             ...getBaseSteps(),
             { label: "MBTI", gen: () => pick(MBTIS) },
@@ -82,7 +84,7 @@ const MODES = {
     },
     lover: {
         title: "3. 나의 여친/남친은?",
-        subtitle: "연인의 스펙과 전 애인 수, 현재 애인 수를 1분 동안 확인합니다",
+        subtitle: "연인의 스펙과 전 애인 수, 현재 애인 수를 30초 동안 확인합니다",
         steps: [
             ...getBaseSteps(),
             { label: "MBTI", gen: () => pick(MBTIS) },
@@ -93,7 +95,7 @@ const MODES = {
     },
     rival: {
         title: "4. 나와 겨룰 상대는? (운동)",
-        subtitle: "상대의 피지컬·직업과 대결할 운동 종목을 1분 동안 뽑습니다",
+        subtitle: "상대의 피지컬·직업과 대결할 운동 종목을 30초 동안 뽑습니다",
         steps: [
             ...getBaseSteps(),
             { label: "대결 종목", gen: () => pick(SPORTS), highlight: true }
@@ -101,8 +103,9 @@ const MODES = {
     }
 };
 
-// 시간 기반 이동 설정 (총 60초 = 60,000ms)
-const TOTAL_DURATION_MS = 60000;
+// 시간 기반 이동 설정 (기본 30초 = 30,000ms, 빨리감기 시 4배속)
+const TOTAL_DURATION_MS = 30000;
+const FAST_FORWARD_MULTIPLIER = 4;
 const startX = 55;
 const endX = 1085;
 const lineY = 165;
@@ -112,13 +115,14 @@ let currentModeKey = 'life';
 let gameState = 'IDLE'; // 'IDLE' | 'RUNNING' | 'FINISHED'
 
 let playerX = startX;
-let startTime = null;
+let virtualElapsedMs = 0;
 let lastFrameTime = null;
+let isFastForward = false;
 let nodes = [];
 let animationId = null;
 
 function formatSeconds(sec) {
-    const clamped = Math.max(0, Math.min(60, Math.floor(sec)));
+    const clamped = Math.max(0, Math.min(30, Math.floor(sec)));
     const m = String(Math.floor(clamped / 60)).padStart(2, '0');
     const s = String(clamped % 60).padStart(2, '0');
     return `${m}:${s}`;
@@ -126,11 +130,23 @@ function formatSeconds(sec) {
 
 function updateTimerDisplay(elapsedMs) {
     const elapsedSec = elapsedMs / 1000;
-    timerBadge.textContent = `${formatSeconds(elapsedSec)} / 01:00`;
+    timerBadge.textContent = `${formatSeconds(elapsedSec)} / 00:30`;
+}
+
+function setFastForward(active) {
+    isFastForward = active;
+    if (active && gameState === 'RUNNING') {
+        ffBadge.classList.add('active');
+        ffBtn.classList.add('active');
+    } else {
+        ffBadge.classList.remove('active');
+        ffBtn.classList.remove('active');
+    }
 }
 
 function switchScreen(screen) {
     currentScreen = screen;
+    setFastForward(false);
     if (screen === 'LOBBY') {
         if (animationId) {
             cancelAnimationFrame(animationId);
@@ -201,8 +217,9 @@ function resetGame() {
     }
     gameState = 'IDLE';
     playerX = startX;
-    startTime = null;
+    virtualElapsedMs = 0;
     lastFrameTime = null;
+    setFastForward(false);
     updateTimerDisplay(0);
     setupNodes();
 
@@ -222,9 +239,13 @@ function resetGame() {
 function startGame() {
     if (currentScreen !== 'GAME' || gameState !== 'IDLE') return;
     gameState = 'RUNNING';
-    startTime = performance.now();
-    lastFrameTime = startTime;
+    virtualElapsedMs = 0;
+    lastFrameTime = performance.now();
     startOverlay.classList.add('hidden');
+    if (isFastForward) {
+        ffBadge.classList.add('active');
+        ffBtn.classList.add('active');
+    }
     animationId = requestAnimationFrame(loop);
 }
 
@@ -240,14 +261,17 @@ function revealNode(node) {
 }
 
 function update(now) {
-    const dt = lastFrameTime ? (now - lastFrameTime) / 1000 : 0.016;
+    const rawDtMs = lastFrameTime ? (now - lastFrameTime) : 16;
     lastFrameTime = now;
+    const dtSec = rawDtMs / 1000;
 
     if (gameState === 'RUNNING') {
-        const elapsed = now - startTime;
-        const progress = Math.min(1, elapsed / TOTAL_DURATION_MS);
+        const speedMultiplier = isFastForward ? FAST_FORWARD_MULTIPLIER : 1;
+        virtualElapsedMs += rawDtMs * speedMultiplier;
+
+        const progress = Math.min(1, virtualElapsedMs / TOTAL_DURATION_MS);
         playerX = startX + (endX - startX) * progress;
-        updateTimerDisplay(elapsed);
+        updateTimerDisplay(virtualElapsedMs);
 
         nodes.forEach(node => {
             if (!node.passed && playerX >= node.x) {
@@ -258,13 +282,14 @@ function update(now) {
         if (progress >= 1) {
             playerX = endX;
             gameState = 'FINISHED';
+            setFastForward(false);
             updateTimerDisplay(TOTAL_DURATION_MS);
         }
     }
 
     nodes.forEach(node => {
         if (node.pulse > 0) {
-            node.pulse = Math.max(0, node.pulse - dt * 1.4);
+            node.pulse = Math.max(0, node.pulse - dtSec * 1.6);
         }
     });
 }
@@ -285,7 +310,7 @@ function draw() {
     ctx.beginPath();
     ctx.moveTo(startX, lineY);
     ctx.lineTo(playerX, lineY);
-    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeStyle = isFastForward && gameState === 'RUNNING' ? '#facc15' : '#38bdf8';
     ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     ctx.stroke();
@@ -347,7 +372,7 @@ function draw() {
     ctx.arc(playerX, lineY, 12, 0, Math.PI * 2);
     ctx.fillStyle = '#facc15';
     ctx.shadowColor = '#facc15';
-    ctx.shadowBlur = 15;
+    ctx.shadowBlur = isFastForward && gameState === 'RUNNING' ? 24 : 15;
     ctx.fill();
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#ffffff';
@@ -375,6 +400,17 @@ startBtn.addEventListener('click', startGame);
 resetBtn.addEventListener('click', resetGame);
 backBtn.addEventListener('click', () => switchScreen('LOBBY'));
 
+// 빨리감기 버튼 마우스/터치 홀드 지원
+ffBtn.addEventListener('mousedown', () => setFastForward(true));
+ffBtn.addEventListener('mouseup', () => setFastForward(false));
+ffBtn.addEventListener('mouseleave', () => setFastForward(false));
+ffBtn.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    setFastForward(true);
+});
+ffBtn.addEventListener('touchend', () => setFastForward(false));
+
+// 키보드 이벤트
 window.addEventListener('keydown', (e) => {
     if (currentScreen !== 'GAME') return;
 
@@ -383,9 +419,20 @@ window.addEventListener('keydown', (e) => {
         if (gameState === 'IDLE') {
             startGame();
         }
+    } else if (e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft') {
+        e.preventDefault();
+        setFastForward(true);
     } else if (e.key === 'r' || e.key === 'R' || e.key === 'ㄱ') {
         resetGame();
     } else if (e.key === 'Escape') {
         switchScreen('LOBBY');
     }
 });
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft') {
+        setFastForward(false);
+    }
+});
+
+window.addEventListener('blur', () => setFastForward(false));

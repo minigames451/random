@@ -170,6 +170,30 @@ body {
     margin-bottom: 4px;
 }
 
+.status-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ff-badge {
+    opacity: 0;
+    transform: scale(0.95);
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #0f172a;
+    background: #38bdf8;
+    padding: 6px 10px;
+    border-radius: 8px;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    pointer-events: none;
+}
+
+.ff-badge.active {
+    opacity: 1;
+    transform: scale(1);
+}
+
 .timer-badge {
     min-width: 125px;
     text-align: center;
@@ -183,7 +207,7 @@ body {
     border-radius: 10px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 680px) {
     .game-header {
         flex-direction: column;
     }
@@ -320,7 +344,9 @@ canvas {
 .controls {
     display: flex;
     justify-content: center;
+    gap: 12px;
     margin-top: 20px;
+    flex-wrap: wrap;
 }
 
 .secondary-btn {
@@ -335,9 +361,17 @@ canvas {
     font-weight: 600;
     border-radius: 8px;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    user-select: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .secondary-btn:hover {
     background: #475569;
+}
+
+.ff-btn.active,
+.ff-btn:active {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #ffffff;
 }
