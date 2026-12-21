@@ -121,7 +121,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding-right: 68px;
+    padding-right: 98px;
 }
 
 .mode-info h2 {
@@ -141,7 +141,7 @@ body {
     position: absolute;
     top: 22px;
     right: 22px;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 700;
     color: #38bdf8;
     background: rgba(56, 189, 248, 0.12);
@@ -170,14 +170,20 @@ body {
     margin-bottom: 4px;
 }
 
-.spacer {
-    width: 110px;
+.timer-badge {
+    min-width: 125px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #facc15;
+    background: rgba(250, 204, 21, 0.1);
+    border: 1px solid rgba(250, 204, 21, 0.3);
+    padding: 8px 12px;
+    border-radius: 10px;
 }
 
 @media (max-width: 640px) {
-    .spacer {
-        display: none;
-    }
     .game-header {
         flex-direction: column;
     }

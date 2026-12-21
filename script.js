@@ -3,6 +3,7 @@ const lobbyView = document.getElementById('lobbyView');
 const gameView = document.getElementById('gameView');
 const gameTitle = document.getElementById('gameTitle');
 const gameSubtitle = document.getElementById('gameSubtitle');
+const timerBadge = document.getElementById('timerBadge');
 const resultsGrid = document.getElementById('resultsGrid');
 
 const canvas = document.getElementById('timelineCanvas');
@@ -49,7 +50,6 @@ function pick(arr) {
     return arr[randInt(0, arr.length - 1)];
 }
 
-// 공통 기본 항목 생성기
 function getBaseSteps() {
     return [
         { label: "성별", gen: () => (Math.random() < 0.5 ? "남자" : "여자") },
@@ -60,11 +60,10 @@ function getBaseSteps() {
     ];
 }
 
-// 4가지 게임 모드 정의
 const MODES = {
     life: {
         title: "1. 내 삶은?",
-        subtitle: "수직선의 7개 관문을 통과해 당신의 프로필을 결정하세요",
+        subtitle: "수직선의 7개 관문을 1분 동안 천천히 통과하며 프로필을 결정합니다",
         steps: [
             ...getBaseSteps(),
             { label: "MBTI", gen: () => pick(MBTIS) },
@@ -73,7 +72,7 @@ const MODES = {
     },
     spouse: {
         title: "2. 나의 아내/남편은?",
-        subtitle: "미래의 배우자 스펙과 실제 결혼 여부를 확인합니다",
+        subtitle: "미래의 배우자 스펙과 실제 결혼 여부를 1분 동안 확인합니다",
         steps: [
             ...getBaseSteps(),
             { label: "MBTI", gen: () => pick(MBTIS) },
@@ -83,7 +82,7 @@ const MODES = {
     },
     lover: {
         title: "3. 나의 여친/남친은?",
-        subtitle: "연인의 스펙과 전 애인 수, 그리고 현재 애인 수를 확인합니다",
+        subtitle: "연인의 스펙과 전 애인 수, 현재 애인 수를 1분 동안 확인합니다",
         steps: [
             ...getBaseSteps(),
             { label: "MBTI", gen: () => pick(MBTIS) },
@@ -94,7 +93,7 @@ const MODES = {
     },
     rival: {
         title: "4. 나와 겨룰 상대는? (운동)",
-        subtitle: "상대의 피지컬·직업과 대결할 운동 종목을 뽑습니다",
+        subtitle: "상대의 피지컬·직업과 대결할 운동 종목을 1분 동안 뽑습니다",
         steps: [
             ...getBaseSteps(),
             { label: "대결 종목", gen: () => pick(SPORTS), highlight: true }
@@ -102,19 +101,33 @@ const MODES = {
     }
 };
 
-// 상태 변수
+// 시간 기반 이동 설정 (총 60초 = 60,000ms)
+const TOTAL_DURATION_MS = 60000;
+const startX = 55;
+const endX = 1085;
+const lineY = 165;
+
 let currentScreen = 'LOBBY'; // 'LOBBY' | 'GAME'
 let currentModeKey = 'life';
 let gameState = 'IDLE'; // 'IDLE' | 'RUNNING' | 'FINISHED'
 
-let playerX = 55;
-const startX = 55;
-const endX = 1085;
-const lineY = 165;
-const speed = 5.8;
-
+let playerX = startX;
+let startTime = null;
+let lastFrameTime = null;
 let nodes = [];
 let animationId = null;
+
+function formatSeconds(sec) {
+    const clamped = Math.max(0, Math.min(60, Math.floor(sec)));
+    const m = String(Math.floor(clamped / 60)).padStart(2, '0');
+    const s = String(clamped % 60).padStart(2, '0');
+    return `${m}:${s}`;
+}
+
+function updateTimerDisplay(elapsedMs) {
+    const elapsedSec = elapsedMs / 1000;
+    timerBadge.textContent = `${formatSeconds(elapsedSec)} / 01:00`;
+}
 
 function switchScreen(screen) {
     currentScreen = screen;
@@ -137,7 +150,6 @@ function selectMode(modeKey) {
     gameTitle.textContent = mode.title;
     gameSubtitle.textContent = mode.subtitle;
 
-    // 결과 카드 동적 생성
     resultsGrid.innerHTML = '';
     mode.steps.forEach((step, idx) => {
         const card = document.createElement('div');
@@ -189,6 +201,9 @@ function resetGame() {
     }
     gameState = 'IDLE';
     playerX = startX;
+    startTime = null;
+    lastFrameTime = null;
+    updateTimerDisplay(0);
     setupNodes();
 
     nodes.forEach((_, i) => {
@@ -207,8 +222,10 @@ function resetGame() {
 function startGame() {
     if (currentScreen !== 'GAME' || gameState !== 'IDLE') return;
     gameState = 'RUNNING';
+    startTime = performance.now();
+    lastFrameTime = startTime;
     startOverlay.classList.add('hidden');
-    loop();
+    animationId = requestAnimationFrame(loop);
 }
 
 function revealNode(node) {
@@ -222,9 +239,15 @@ function revealNode(node) {
     }
 }
 
-function update() {
+function update(now) {
+    const dt = lastFrameTime ? (now - lastFrameTime) / 1000 : 0.016;
+    lastFrameTime = now;
+
     if (gameState === 'RUNNING') {
-        playerX += speed;
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / TOTAL_DURATION_MS);
+        playerX = startX + (endX - startX) * progress;
+        updateTimerDisplay(elapsed);
 
         nodes.forEach(node => {
             if (!node.passed && playerX >= node.x) {
@@ -232,15 +255,16 @@ function update() {
             }
         });
 
-        if (playerX >= endX) {
+        if (progress >= 1) {
             playerX = endX;
             gameState = 'FINISHED';
+            updateTimerDisplay(TOTAL_DURATION_MS);
         }
     }
 
     nodes.forEach(node => {
         if (node.pulse > 0) {
-            node.pulse = Math.max(0, node.pulse - 0.04);
+            node.pulse = Math.max(0, node.pulse - dt * 1.4);
         }
     });
 }
@@ -272,7 +296,7 @@ function draw() {
     nodes.forEach(node => {
         if (node.pulse > 0) {
             ctx.beginPath();
-            ctx.arc(node.x, node.y, node.radius + (1 - node.pulse) * 22, 0, Math.PI * 2);
+            ctx.arc(node.x, node.y, node.radius + (1 - node.pulse) * 24, 0, Math.PI * 2);
             ctx.strokeStyle = node.highlight
                 ? `rgba(250, 204, 21, ${node.pulse})`
                 : `rgba(56, 189, 248, ${node.pulse})`;
@@ -331,8 +355,8 @@ function draw() {
     ctx.restore();
 }
 
-function loop() {
-    update();
+function loop(now) {
+    update(now);
     draw();
     if (gameState === 'RUNNING' || nodes.some(n => n.pulse > 0)) {
         animationId = requestAnimationFrame(loop);
